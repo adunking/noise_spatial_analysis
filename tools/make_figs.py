@@ -128,17 +128,19 @@ dr = ImageDraw.Draw(img)
 draw_vectors(dr, T)
 zone_col = {'宿舍生活区': (0, 120, 255), '教学科研区': (220, 40, 40),
             '食堂与校门': (255, 140, 0), '运动与东侧绿地': (20, 160, 80)}
-GRAD_COL = (34, 34, 34)   # 梯度点：深灰方块，与按功能区配色的网格点区分
+# 按实地核对结果覆盖个别点的功能区归属（图1 用；数据表未改）
+ZONE_OVERRIDE = {5: '教学科研区', 6: '教学科研区', 7: '教学科研区',
+                 27: '教学科研区', 28: '教学科研区', 29: '教学科研区',
+                 19: '运动与东侧绿地'}
 for p in pts:
+    pid = int(p['point_id'])
+    zone = ZONE_OVERRIDE.get(pid, p['functional_zone'])
+    c = zone_col.get(zone, (0, 0, 0))
     x, y = T(float(p['utm_e']), float(p['utm_n']))
-    if p['point_type'] == 'gradient':
-        s = 9
-        dr.rectangle([x - s, y - s, x + s, y + s], fill=GRAD_COL, outline=(255, 255, 255), width=2)
-    else:
-        c = zone_col.get(p['functional_zone'], (0, 0, 0))
-        r = 9
-        dr.ellipse([x - r, y - r, x + r, y + r], fill=c, outline=(255, 255, 255), width=2)
-title_bar(img, '图1  石湖校区采样点分布与道路、建筑矢量', '网格点 23 个（按功能区着色）＋ 梯度点 9 个（深色方块，10/30/60 m 声源剖面）｜底图 0.24 m 正射影像｜EPSG:32651')
+    dr.ellipse([x - 9, y - 9, x + 9, y + 9], fill=c, outline=(255, 255, 255), width=2)
+    if p['point_type'] == 'gradient':   # 梯度点：同色外加白环
+        dr.ellipse([x - 15, y - 15, x + 15, y + 15], outline=(255, 255, 255), width=3)
+title_bar(img, '图1  石湖校区采样点分布与道路、建筑矢量', '32 个采样点（23 网格点 + 9 梯度点，梯度点外圈加环）｜底图 0.24 m 正射影像｜EPSG:32651')
 dr = ImageDraw.Draw(img)
 # 图例底板（半透明白底，避免压在建筑/道路上读不清）
 ov = Image.new('RGBA', img.size, (0, 0, 0, 0))
@@ -147,17 +149,16 @@ img.paste(Image.alpha_composite(img.convert('RGBA'), ov).convert('RGB'), (0, 0))
 dr = ImageDraw.Draw(img)
 lx = 24
 ly = 96
-dr.text((lx, ly), '网格点（按功能区）', fill=(30, 30, 30), font=font(19))
+dr.text((lx, ly), '采样点功能区', fill=(30, 30, 30), font=font(19))
 ly += 30
 for k, c in zone_col.items():
     dr.ellipse([lx + 2, ly + 3, lx + 18, ly + 19], fill=c, outline=(255, 255, 255), width=2)
     dr.text((lx + 28, ly), k, fill=(30, 30, 30), font=font(19))
     ly += 30
 ly += 4
-dr.text((lx, ly), '梯度点（声源剖面）', fill=(30, 30, 30), font=font(19))
-ly += 30
-dr.rectangle([lx + 2, ly + 3, lx + 18, ly + 19], fill=GRAD_COL, outline=(255, 255, 255), width=2)
-dr.text((lx + 28, ly), '10 / 30 / 60 m 三点', fill=(30, 30, 30), font=font(19))
+dr.ellipse([lx + 2, ly + 3, lx + 18, ly + 19], fill=(150, 150, 150), outline=(255, 255, 255), width=2)
+dr.ellipse([lx - 4, ly - 3, lx + 24, ly + 25], outline=(120, 120, 120), width=2)
+dr.text((lx + 34, ly), '梯度点（外环）', fill=(30, 30, 30), font=font(19))
 ly += 40
 dr.rectangle([lx, ly + 8, lx + 40, ly + 12], fill=(255, 214, 0))
 dr.text((lx + 48, ly), '道路', fill=(30, 30, 30), font=font(19))
