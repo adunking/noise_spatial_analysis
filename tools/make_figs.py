@@ -128,23 +128,42 @@ dr = ImageDraw.Draw(img)
 draw_vectors(dr, T)
 zone_col = {'宿舍生活区': (0, 120, 255), '教学科研区': (220, 40, 40),
             '食堂与校门': (255, 140, 0), '运动与东侧绿地': (20, 160, 80)}
+GRAD_COL = (34, 34, 34)   # 梯度点：深灰方块，与按功能区配色的网格点区分
 for p in pts:
     x, y = T(float(p['utm_e']), float(p['utm_n']))
-    c = zone_col.get(p['functional_zone'], (0, 0, 0))
-    r = 9 if p['point_type'] == 'grid' else 7
-    dr.ellipse([x - r, y - r, x + r, y + r], fill=c, outline=(255, 255, 255), width=2)
     if p['point_type'] == 'gradient':
-        dr.ellipse([x - r - 5, y - r - 5, x + r + 5, y + r + 5], outline=c, width=2)
-title_bar(img, '图1  石湖校区采样点分布与道路、建筑矢量', '32 个采样点（23 网格点 + 9 梯度点，梯度点外圈加环）｜底图 0.24 m 正射影像｜EPSG:32651')
+        s = 9
+        dr.rectangle([x - s, y - s, x + s, y + s], fill=GRAD_COL, outline=(255, 255, 255), width=2)
+    else:
+        c = zone_col.get(p['functional_zone'], (0, 0, 0))
+        r = 9
+        dr.ellipse([x - r, y - r, x + r, y + r], fill=c, outline=(255, 255, 255), width=2)
+title_bar(img, '图1  石湖校区采样点分布与道路、建筑矢量', '网格点 23 个（按功能区着色）＋ 梯度点 9 个（深色方块，10/30/60 m 声源剖面）｜底图 0.24 m 正射影像｜EPSG:32651')
 dr = ImageDraw.Draw(img)
-x0l, y0l = 24, 96
-for i, (k, c) in enumerate(zone_col.items()):
-    dr.rectangle([x0l, y0l + i * 34, x0l + 26, y0l + 26 + i * 34], fill=c)
-    dr.text((x0l + 36, y0l + 2 + i * 34), k, fill=(30, 30, 30), font=font(19))
-dr.rectangle([x0l, y0l + 150, x0l + 40, y0l + 154], fill=(255, 214, 0))
-dr.text((x0l + 48, y0l + 140), '道路', fill=(30, 30, 30), font=font(19))
-dr.rectangle([x0l, y0l + 184, x0l + 40, y0l + 188], fill=(205, 205, 205))
-dr.text((x0l + 48, y0l + 174), '建筑', fill=(30, 30, 30), font=font(19))
+# 图例底板（半透明白底，避免压在建筑/道路上读不清）
+ov = Image.new('RGBA', img.size, (0, 0, 0, 0))
+ImageDraw.Draw(ov).rectangle([14, 86, 330, 404], fill=(255, 255, 255, 216), outline=(150, 150, 150, 255))
+img.paste(Image.alpha_composite(img.convert('RGBA'), ov).convert('RGB'), (0, 0))
+dr = ImageDraw.Draw(img)
+lx = 24
+ly = 96
+dr.text((lx, ly), '网格点（按功能区）', fill=(30, 30, 30), font=font(19))
+ly += 30
+for k, c in zone_col.items():
+    dr.ellipse([lx + 2, ly + 3, lx + 18, ly + 19], fill=c, outline=(255, 255, 255), width=2)
+    dr.text((lx + 28, ly), k, fill=(30, 30, 30), font=font(19))
+    ly += 30
+ly += 4
+dr.text((lx, ly), '梯度点（声源剖面）', fill=(30, 30, 30), font=font(19))
+ly += 30
+dr.rectangle([lx + 2, ly + 3, lx + 18, ly + 19], fill=GRAD_COL, outline=(255, 255, 255), width=2)
+dr.text((lx + 28, ly), '10 / 30 / 60 m 三点', fill=(30, 30, 30), font=font(19))
+ly += 40
+dr.rectangle([lx, ly + 8, lx + 40, ly + 12], fill=(255, 214, 0))
+dr.text((lx + 48, ly), '道路', fill=(30, 30, 30), font=font(19))
+ly += 30
+dr.rectangle([lx, ly + 8, lx + 40, ly + 12], fill=(205, 205, 205))
+dr.text((lx + 48, ly), '建筑', fill=(30, 30, 30), font=font(19))
 scalebar(dr, T, 0, 0)
 north_arrow(dr, img.size[0] - 70, 130)
 img.save(os.path.join(OUT, '图1_研究区与采样点.png'), dpi=(300, 300))
