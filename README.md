@@ -143,7 +143,29 @@ outputs/tables/gi_results.csv       三时段逐点 Gi* 统计量与显著性分
 校园矢量成果（EPSG:32651，WGS 84 / UTM zone 51N）。矢量已按 0.24 m 正射影像
 校正到统一坐标系，道路整体残差 < 10 m，建筑轮廓为目视解译成果。
 
-## 八、目录结构
+## 八、可视化结果（`结果/`）
+
+`tools/make_figs.py` 用 PIL 直接绘制专题图（不依赖 matplotlib），读取 `outputs/tables/`
+与 `data/` 生成：
+
+| 文件 | 内容 |
+|---|---|
+| `图1_研究区与采样点.png` | 0.24 m 影像 + 道路/建筑矢量 + 32 点按功能区分色（梯度点外圈加环） |
+| `图2_环境协变量.png` | 上：距最近道路距离（分级符号）；下：50 m 建筑密度 |
+| `图3_Gi冷热点_早中晚.png` | 三联幅 Gi* 显著性分级图（RdBu 反向色带），每幅标注该时段 Moran's I |
+| `图4_Moran指数.png` | 三时段 I 值柱状图（32 点全集 vs 23 网格点敏感性），标注置换检验 p |
+| `图5_相关性散点.png` | 四联幅散点：夜间×道路距离、夜间×建筑密度、午间×道路距离、早间×道路距离（含拟合线与 t 检验 p） |
+| `统计摘要.txt` | 上述所有关键数字的纯文本汇总，可直接贴进报告 |
+
+重新生成（需 Python 3 + Pillow，并指定正射影像路径）：
+
+```bat
+set CAMPUS_TIF=D:\path\to\石湖校区0.24.tif
+python tools\make_figs.py
+```
+
+## 九、目录结构
+
 
 ```text
 .
@@ -158,5 +180,7 @@ outputs/tables/gi_results.csv       三时段逐点 Gi* 统计量与显著性分
 │   ├── stats.h/.cpp      Moran's I（置换检验）、Getis-Ord Gi*
 │   └── ascii_grid.h/.cpp ESRI ASCII Grid 读取（可选绿地率）
 ├── data/                 输入数据（见 data/README.md）
-└── outputs/              运行结果
+├── outputs/              运行结果（report.txt + 三张表）
+├── tools/make_figs.py    可视化脚本（PIL 绘制专题图）
+└── 结果/                 五张 300 DPI 专题图 + 统计摘要
 ```
