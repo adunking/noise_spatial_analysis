@@ -189,10 +189,9 @@ W2 = 1500
 bm2, sc2, org2 = basemap(W2)
 T2 = mk_xy(sc2, org2)
 
-panels = []
-for key, label, stops, vmax, unit in [
-        ('dist_road_m', '距最近道路距离', Blues, 80.0, 'm'),
-        ('bldg_density_50m', '50 m 缓冲区建筑密度', YlOrRd, 0.5, '')]:
+fig2 = [('a', 'dist_road_m', '距最近道路距离', Blues, 80.0, 'm', '图2a_距最近道路距离.png'),
+        ('b', 'bldg_density_50m', '50 m 缓冲区建筑密度', YlOrRd, 0.5, '', '图2b_50m建筑密度.png')]
+for tag, key, label, stops, vmax, unit, fname in fig2:
     img = bm2.copy()
     dr = ImageDraw.Draw(img)
     for rings in roads:
@@ -206,41 +205,37 @@ for key, label, stops, vmax, unit in [
         x, y = T2(float(p['utm_e']), float(p['utm_n']))
         c = seq_color(v / vmax, stops)
         dr.ellipse([x - 15, y - 15, x + 15, y + 15], fill=c, outline=(40, 40, 40), width=2)
-    title_bar(img, '图2  环境协变量：%s' % label,
-              '分级符号：%s｜底图已压暗｜EPSG:32651' % (('0–%g m' % vmax) if unit else ('0–%g（0–1）' % vmax)))
-    # 图例（5 级）
+        dr.text((x + 18, y - 9), p['point_id'], fill=(25, 25, 25), font=font(14))
+    title_bar(img, '图2%s  环境协变量：%s' % (tag, label),
+              '分级符号：%s｜底图已压暗｜EPSG:32651' % (('0–%g m' % vmax) if unit else ('0–%g' % vmax)))
     dr = ImageDraw.Draw(img)
-    lx, ly = img.size[0] - 330, 110
-    dr.rectangle([lx - 14, ly - 12, lx + 300, ly + 250], fill=(255, 255, 255), outline=(150, 150, 150))
-    dr.text((lx, ly - 4), label, fill=(20, 20, 20), font=font(20))
+    lx, ly = img.size[0] - 300, 100
+    ov2 = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(ov2).rectangle([lx - 16, ly - 14, lx + 250, ly + 250], fill=(255, 255, 255, 225), outline=(150, 150, 150, 255))
+    img.paste(Image.alpha_composite(img.convert('RGBA'), ov2).convert('RGB'), (0, 0))
+    dr = ImageDraw.Draw(img)
+    dr.text((lx, ly - 4), label + ('（m）' if unit else ''), fill=(20, 20, 20), font=font(19))
     for i in range(5):
         v = vmax * (i + 0.5) / 5
         c = seq_color((i + 0.5) / 5, stops)
-        yy = ly + 34 + i * 38
+        yy = ly + 32 + i * 38
         dr.ellipse([lx, yy, lx + 26, yy + 26], fill=c, outline=(40, 40, 40))
         dr.text((lx + 36, yy + 2), ('%.2f' if vmax <= 1 else '%.0f') % v, fill=(30, 30, 30), font=font(18))
     scalebar(dr, T2, 0, 0)
     north_arrow(dr, img.size[0] - 70, 130)
-    panels.append(img)
-
-Hh = sum(p.size[1] for p in panels) + 12
-canvas = Image.new('RGB', (W2, Hh), (255, 255, 255))
-yy = 0
-for p in panels:
-    canvas.paste(p, (0, yy))
-    yy += p.size[1] + 12
-canvas.save(os.path.join(OUT, '图2_环境协变量.png'), dpi=(300, 300))
-print('图2 ok', canvas.size)
+    img.save(os.path.join(OUT, fname), dpi=(300, 300))
+    print('  ->', fname, img.size)
 
 # =====================================================================
-# 图 3：Gi* 冷热点（三时段）
+# 图 3：Gi* 冷热点（三个时段各出一张）
 # =====================================================================
 BIN_COL = {3: (189, 0, 38), 2: (240, 59, 32), 1: (252, 141, 89), 0: (200, 200, 200),
            -1: (146, 197, 222), -2: (49, 130, 189), -3: (8, 48, 107)}
 BIN_TXT = {3: '热点 99%', 2: '热点 95%', 1: '热点 90%', 0: '不显著', -1: '冷点 90%', -2: '冷点 95%', -3: '冷点 99%'}
 period_cn = {'morning': '早 08:00–09:00', 'noon': '中 11:30–12:30', 'night': '晚 19:00–20:00'}
+period_tag = {'morning': 'a', 'noon': 'b', 'night': 'c'}
+period_file = {'morning': '图3a_冷热点_早间.png', 'noon': '图3b_冷热点_午间.png', 'night': '图3c_冷热点_晚间.png'}
 
-panels = []
 W3 = 1500
 bm3, sc3, org3 = basemap(W3, gamma=0.5, bright=115)
 T3 = mk_xy(sc3, org3)
@@ -262,23 +257,23 @@ for per in ['morning', 'noon', 'night']:
         dr.ellipse([x - r, y - r, x + r, y + r], fill=c, outline=(30, 30, 30), width=2)
         dr.text((x + r + 4, y - 10), p['point_id'], fill=(25, 25, 25), font=font(15))
     m = next(x for x in mor if x['period'] == per and x['subset'] == 'all_points')
-    title_bar(img, '图3  %s 噪声冷热点（Getis-Ord Gi*）' % period_cn.get(per, per),
-              "d = 250 m｜Moran's I = %s（Z = %s，p = %s）" % (m['moran_i'], m['z_score'], m['p_value']))
-    panels.append(img)
-
-h = panels[0].size[1]
-canvas = Image.new('RGB', (W3, h * 3 + 24), (255, 255, 255))
-for i, p in enumerate(panels):
-    canvas.paste(p, (0, i * (h + 12)))
-dr = ImageDraw.Draw(canvas)
-lx, ly = 30, h * 3 + 24 - 74
-for i, b in enumerate([3, 2, 1, 0, -1, -2, -3]):
-    x = lx + i * 150
-    dr.ellipse([x, ly, x + 24, ly + 24], fill=BIN_COL[b], outline=(30, 30, 30))
-    dr.text((x + 32, ly + 2), BIN_TXT[b], fill=(25, 25, 25), font=font(18))
-canvas = canvas.crop((0, 0, W3, h * 3 + 24))
-canvas.save(os.path.join(OUT, '图3_Gi冷热点_早中晚.png'), dpi=(300, 300))
-print('图3 ok', canvas.size)
+    title_bar(img, '图3%s  %s 噪声冷热点（Getis-Ord Gi*）' % (period_tag[per], period_cn.get(per, per)),
+              "d = 250 m｜Moran's I = %s（Z = %s，p = %s）｜RdBu 反向色带" % (m['moran_i'], m['z_score'], m['p_value']))
+    # 图底图例
+    dr = ImageDraw.Draw(img)
+    W, H = img.size
+    ov3 = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(ov3).rectangle([18, H - 78, 18 + 7 * 150 + 12, H - 16], fill=(255, 255, 255, 228), outline=(150, 150, 150, 255))
+    img.paste(Image.alpha_composite(img.convert('RGBA'), ov3).convert('RGB'), (0, 0))
+    dr = ImageDraw.Draw(img)
+    for i, b in enumerate([3, 2, 1, 0, -1, -2, -3]):
+        x = 36 + i * 150
+        dr.ellipse([x, H - 62, x + 26, H - 36], fill=BIN_COL[b], outline=(30, 30, 30), width=2)
+        dr.text((x + 34, H - 60), BIN_TXT[b], fill=(25, 25, 25), font=font(17))
+    scalebar(dr, T3, 0, 0)
+    north_arrow(dr, W - 70, 130)
+    img.save(os.path.join(OUT, period_file[per]), dpi=(300, 300))
+    print('  ->', period_file[per], img.size)
 
 # =====================================================================
 # 图 4：Moran's I 柱状图
