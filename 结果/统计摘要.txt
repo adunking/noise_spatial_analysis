@@ -15,10 +15,12 @@
   night    热点 99%=0  热点 95%=2  热点 90%=2  不显著=21  冷点 90%=0  冷点 95%=3  冷点 99%=4
 
 [Pearson 相关]
+  morning  dist_road_m        r=0.146  p=0.425
+  morning  bldg_density_50m   r=0.003  p=0.988
+  noon     dist_road_m        r=0.316  p=0.078
+  noon     bldg_density_50m   r=0.088  p=0.631
   night    dist_road_m        r=-0.110  p=0.549
   night    bldg_density_50m   r=-0.201  p=0.269
-  noon     dist_road_m        r=0.316  p=0.078
-  morning  dist_road_m        r=0.146  p=0.425
 
 [环境协变量范围]
   dist_road_m: 0.0–73.7 m（均值 11.4）

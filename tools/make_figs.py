@@ -385,22 +385,19 @@ def pearson(xs_, ys_):
     return r, p
 
 
-plots = [('dist_road_m', '距最近道路距离 (m)', 'night', (66, 133, 244), '夜间'),
-         ('bldg_density_50m', '50 m 建筑密度', 'night', (234, 67, 53), '夜间'),
-         ('dist_road_m', '距最近道路距离 (m)', 'noon', (0, 150, 136), '午间'),
-         ('dist_road_m', '距最近道路距离 (m)', 'morning', (156, 39, 176), '早间')]
-PW, PH = 700, 620
-canvas = Image.new('RGB', (PW * 2 + 40, PH * 2 + 120), (255, 255, 255))
-dr = ImageDraw.Draw(canvas)
-dr.text((30, 20), '图5  噪声声级与环境协变量的相关性（Pearson）', fill=(20, 20, 20), font=font(28))
+plots_meta = [('a', 'morning', '早 08:00–09:00', (156, 39, 176), '图5a_相关_早间.png'),
+              ('b', 'noon', '中 11:30–12:30', (0, 150, 136), '图5b_相关_午间.png'),
+              ('c', 'night', '晚 19:00–20:00', (66, 133, 244), '图5c_相关_晚间.png')]
+covs = [('dist_road_m', '距最近道路距离 (m)'), ('bldg_density_50m', '50 m 缓冲区建筑密度')]
+PW, PH = 740, 660
 summary = []
-for k, (key, xlabel, per, col, percn) in enumerate(plots):
-    ox = 30 + (k % 2) * (PW + 20)
-    oy = 80 + (k // 2) * (PH + 10)
-    L, R, TOP, BOT = ox + 90, ox + PW - 40, oy + 74, oy + PH - 90
-    xv = [float(env[int(p['point_id'])][key]) for p in pts]
-    yv = [leq[(per, int(p['point_id']))] for p in pts]
+
+
+def draw_panel(dr, ox, oy, xv, yv, xlabel, col, title):
+    L, R, TOP, BOT = ox + 96, ox + PW - 46, oy + 78, oy + PH - 92
     xmin, xmax = min(xv), max(xv)
+    if xmax - xmin < 1e-9:
+        xmax = xmin + 1
     ymin2, ymax2 = math.floor(min(yv)) - 1, math.ceil(max(yv)) + 1
     dr.rectangle([L, TOP, R, BOT], outline=(200, 200, 200))
     for i in range(1, 5):
@@ -411,27 +408,41 @@ for k, (key, xlabel, per, col, percn) in enumerate(plots):
     XX = lambda v: L + (v - xmin) / (xmax - xmin) * (R - L)
     YY = lambda v: BOT - (v - ymin2) / (ymax2 - ymin2) * (BOT - TOP)
     r, p = pearson(xv, yv)
-    summary.append((key, per, r, p))
-    # 拟合线
     mx, my = sum(xv) / len(xv), sum(yv) / len(yv)
     b = sum((xv[i] - mx) * (yv[i] - my) for i in range(len(xv))) / max(1e-12, sum((v - mx) ** 2 for v in xv))
     a = my - b * mx
     dr.line([(XX(xmin), YY(a + b * xmin)), (XX(xmax), YY(a + b * xmax))], fill=col, width=3)
     for i in range(len(xv)):
-        dr.ellipse([XX(xv[i]) - 6, YY(yv[i]) - 6, XX(xv[i]) + 6, YY(yv[i]) + 6],
+        dr.ellipse([XX(xv[i]) - 7, YY(yv[i]) - 7, XX(xv[i]) + 7, YY(yv[i]) + 7],
                    fill=col, outline=(40, 40, 40), width=1)
-    dr.text((L, oy + 6), '%s：L_Aeq ~ %s' % (percn, xlabel), fill=(25, 25, 25), font=font(19))
-    dr.text((L, oy + 30), 'r = %.3f,  p = %.3f,  n = %d' % (r, p, len(xv)), fill=(90, 90, 90), font=font(17))
-    dr.text(((L + R) / 2 - 70, BOT + 26), xlabel, fill=(40, 40, 40), font=font(17))
-    dr.text((ox + 8, (TOP + BOT) / 2 - 10), 'L', fill=(40, 40, 40), font=font(17))
-    dr.text((ox + 8, (TOP + BOT) / 2 + 10), 'Aeq', fill=(40, 40, 40), font=font(15))
+    dr.text((ox + 20, oy + 8), title, fill=(25, 25, 25), font=font(21))
+    dr.text((ox + 20, oy + 42), 'r = %.3f,  p = %.3f,  n = %d' % (r, p, len(xv)), fill=(70, 70, 70), font=font(18))
+    dr.text(((L + R) / 2 - 80, BOT + 30), xlabel, fill=(40, 40, 40), font=font(18))
+    dr.text((ox + 6, (TOP + BOT) / 2 - 22), 'L', fill=(40, 40, 40), font=font(18))
+    dr.text((ox + 6, (TOP + BOT) / 2), 'Aeq', fill=(40, 40, 40), font=font(16))
+    dr.text((ox + 6, (TOP + BOT) / 2 + 22), 'dB(A)', fill=(120, 120, 120), font=font(13))
     for t in range(5):
-        dr.text((L - 45, BOT - (BOT - TOP) * t / 4 - 8), '%.0f' % (ymin2 + (ymax2 - ymin2) * t / 4),
-                fill=(60, 60, 60), font=font(15))
-        dr.text((L + (R - L) * t / 4 - 16, BOT + 4), ('%.2f' if xmax <= 1 else '%.0f') % (xmin + (xmax - xmin) * t / 4),
-                fill=(60, 60, 60), font=font(15))
-canvas.save(os.path.join(OUT, '图5_相关性散点.png'), dpi=(300, 300))
-print('图5 ok')
+        v = ymin2 + (ymax2 - ymin2) * t / 4
+        dr.text((L - 52, BOT - (BOT - TOP) * t / 4 - 9), '%.0f' % v, fill=(60, 60, 60), font=font(16))
+        xv2 = xmin + (xmax - xmin) * t / 4
+        dr.text((L + (R - L) * t / 4 - 18, BOT + 6), ('%.2f' if xmax <= 1 else '%.0f') % xv2,
+                fill=(60, 60, 60), font=font(16))
+    return r, p
+
+
+for tag, per, percn, col, fname in plots_meta:
+    canvas = Image.new('RGB', (PW * 2 + 60, PH + 150), (255, 255, 255))
+    dr = ImageDraw.Draw(canvas)
+    dr.text((30, 22), '图5%s  %s 噪声声级与环境协变量的相关性（Pearson）' % (tag, percn),
+            fill=(20, 20, 20), font=font(27))
+    dr.text((30, 62), 'n = 32 个采样点｜实线为最小二乘拟合，p 为 t 检验双侧值', fill=(110, 110, 110), font=font(17))
+    yv = [leq[(per, int(p['point_id']))] for p in pts]
+    for k, (key, xlabel) in enumerate(covs):
+        xv = [float(env[int(p['point_id'])][key]) for p in pts]
+        r, p = draw_panel(dr, 30 + k * (PW + 10), 100, xv, yv, xlabel, col, 'L_Aeq ~ %s' % xlabel)
+        summary.append((key, per, r, p))
+    canvas.save(os.path.join(OUT, fname), dpi=(300, 300))
+    print('  ->', fname, canvas.size)
 
 with open(os.path.join(OUT, '统计摘要.txt'), 'w', encoding='utf-8') as f:
     f.write('可视化结果统计摘要\n====================\n\n')
